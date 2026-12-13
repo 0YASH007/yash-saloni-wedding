@@ -1095,7 +1095,7 @@
   var cv = document.createElement('canvas'); cv.id = 'royalCanvas'; card.appendChild(cv);
   var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = 1, s = 1, gy = 0, Wu = 0;
   var active = false, running = false, last = 0, clock = 0, ps = [], emitAcc = 0, go = null, goCalled = false, burstDone = false, collapsed = false, tGlow = null, tH = null, h0 = 0, hT = 0, bs = false, padV = 0;
-  var T = { start:0.7, travel:5.8, burst:6.55, collapse:7.3, go:7.5, end:8.2 };
+  var T = { start:0.7, travel:7.5, burst:8.25, collapse:8.95, go:9.15, end:9.85 };
   var GOLD1 = '#f8e08e', GOLD2 = '#cf9f38', GOLD3 = '#8c6016', CRIM = '#b3202c', DARK = '#2a0710';
   var OFF = { flag1:0, spear1:34, drum:68, king:190, chamar:292, spear2:326, flag2:360 }, LP = 360;
   function rnd(a,b){ return a + Math.random()*(b-a); }
