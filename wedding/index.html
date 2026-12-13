@@ -449,6 +449,9 @@
   .venue-addr, .ev-note, .day-sub { color:#3a1e0e; }
   .rsvp-input::placeholder { color:#5a3c18; }
 
+
+  /* cover: tell guests where the RSVP is */
+  .rsvp-note { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 0.92rem; color: #6a3f12; letter-spacing: 0.4px; text-align: center; margin: 2px 0 2px; }
 </style>
 </head>
 <body>
@@ -481,6 +484,7 @@
         <div class="parentage">D/o Kanan &amp; Nayan Desai</div>
       <div class="divider"><span class="line"></span><span class="diamond"></span><span class="line"></span></div>
       <div class="tagline">Invite you to celebrate<br>the beginning of our forever</div>
+      <div class="rsvp-note">Kindly RSVP on the last page</div>
       <button class="scroll-hint" onclick="goTo('panel2')">
         <span>Scroll for details &amp; RSVP</span>
         <div class="scroll-dot"></div>
@@ -717,6 +721,7 @@
       if (!guestNamesBox) return;
       var n = parseInt(guestsInput.value, 10);
       var extra = (isNaN(n) || n < 2) ? 0 : Math.min(n, 15) - 1;
+      if (guestNamesBox.querySelectorAll('input').length === extra) return;   // nothing to change: keep the boxes (and the keyboard) as they are
       var old = [].map.call(guestNamesBox.querySelectorAll('input'), function(i){ return i.value; });
       guestNamesBox.innerHTML = '';
       if (!extra) { guestNamesBox.classList.remove('on'); return; }
