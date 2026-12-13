@@ -531,6 +531,22 @@
   .d1v-imglink .d1v-img.venue-illus { width: 100%; display: block; }
   .d1v-namelink { color: inherit; text-decoration: none; }
   .d1v-pin { margin-left: 3px; vertical-align: -1px; color: #b98a2e; }
+
+  /* Ring Ceremony effect: rose-gold glow, diamond shine sweep, sparkles and hearts */
+  .ev-card[data-ev="ring"] { -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .ev-card[data-ev="ring"].ring-on { background: rgba(255,226,210,0.6); border-color: rgba(214,150,70,0.95);
+    box-shadow: inset 0 0 24px rgba(255,205,150,0.7), inset 0 0 0 3px rgba(255,245,225,0.75), 0 3px 14px rgba(220,150,80,0.35); }
+  .ev-card[data-ev="ring"]::after { content: ''; position: absolute; z-index: 5; top: -10%; left: -45%; width: 32%; height: 120%; pointer-events: none; opacity: 0;
+    background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,0.85), rgba(255,255,255,0)); transform: skewX(-20deg); }
+  .ev-card[data-ev="ring"].ring-on::after { -webkit-animation: ringSweep 1.4s ease-in-out 1; animation: ringSweep 1.4s ease-in-out 1; }
+  .ev-card[data-ev="ring"].ring-on .ec-icon { box-shadow: 0 0 16px rgba(255,205,110,0.95); border-color: #d9a420;
+    -webkit-animation: ringPulse 1.1s ease-in-out infinite; animation: ringPulse 1.1s ease-in-out infinite; }
+  #ringCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+  @keyframes ringSweep { 0% { left: -45%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 125%; opacity: 0; } }
+  @-webkit-keyframes ringSweep { 0% { left: -45%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 125%; opacity: 0; } }
+  @keyframes ringPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  @-webkit-keyframes ringPulse { 0%,100% { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(1.12); } }
+  #droneCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; display: none; }
 </style>
 </head>
 <body>
@@ -1106,7 +1122,11 @@
   function haldiDone(){
     if (running || haldi.classList.contains('haldi-on')) return;
     haldiBusy = false;
-    if (pendingDisco){ pendingDisco = false; setTimeout(function(){ if (!haldiBusy) disco(); }, 600); }
+    if (pendingDisco){ pendingDisco = false; setTimeout(function(){
+      if (haldiBusy) return;
+      var go = function(){ if (!haldiBusy && !sangeet.classList.contains('disco-on')) disco(); };
+      if (window.__d1RingShow) window.__d1RingShow(go); else go();
+    }, 600); }
   }
 
   /* ---------- Sangeet: disco ---------- */
@@ -1466,6 +1486,200 @@
     }, { root: view, threshold: [0, 0.25, 0.6, 1] }).observe(page);
   }
   window.addEventListener('resize', size);
+})();
+</script>
+<script>
+/* Ring Ceremony show: after Haldi, two little drones fly in from the top of the page, each lowering a ring
+   (his: plain gold band, hers: with a diamond) towards the ring icon. The rings meet, the card glows rose-gold,
+   sparkles and hearts float up, and the drones fly away. Then the Sangeet disco begins. Tapping the card replays it. */
+(function(){
+  var page = document.getElementById('panelDay1'), view = document.getElementById('scrollView');
+  if (!page || !view) return;
+  var card = page.querySelector('[data-ev="ring"]'); if (!card) return;
+  var icon = card.querySelector('.ec-icon');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- sparkles + hearts inside the card ---------- */
+  var cv = document.createElement('canvas'); cv.id = 'ringCanvas'; card.appendChild(cv);
+  var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = 1, ps = [], running = false, last = 0;
+  var emitUntil = 0, emitAcc = 0, glintAcc = 0, clock = 0, ox = 0, oy = 0, tOff = null;
+  var golds = ['#ffd75e', '#ffe9a8', '#ffffff', '#f5b82e', '#ffcf6b'], pinks = ['#e8708f', '#f4a3b7', '#d9577a', '#f7b6c5'];
+  function rnd(a,b){ return a + Math.random()*(b-a); }
+  function pick(a){ return a[(Math.random()*a.length)|0]; }
+  function size(){
+    var r = card.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+    cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    ox = ir.left - r.left + ir.width/2; oy = ir.top - r.top + ir.height/2 - 6;
+  }
+  function star(c,x,y,r,rot){
+    c.beginPath();
+    for (var i=0;i<8;i++){ var a = rot + i*Math.PI/4, rr = (i%2===0) ? r : r*0.26; c.lineTo(x+Math.cos(a)*rr, y+Math.sin(a)*rr); }
+    c.closePath(); c.fill();
+  }
+  function heart(x,y,s){
+    ctx.beginPath(); ctx.moveTo(x, y + s*0.35);
+    ctx.bezierCurveTo(x - s*1.1, y - s*0.35, x - s*0.45, y - s*1.05, x, y - s*0.4);
+    ctx.bezierCurveTo(x + s*0.45, y - s*1.05, x + s*1.1, y - s*0.35, x, y + s*0.35);
+    ctx.closePath(); ctx.fill();
+  }
+  function burst(){
+    for (var i=0;i<26;i++){
+      var a = rnd(0, 6.283), sp = rnd(35, 150);
+      ps.push({ k:'s', x:ox + rnd(-3,3), y:oy + rnd(-3,3), vx:Math.cos(a)*sp, vy:Math.sin(a)*sp*0.8 - 10, r:rnd(2.5,6.5), c:pick(golds), life:rnd(0.6,1.0), age:0, rot:rnd(0,3), rv:rnd(-2,2) });
+    }
+  }
+  function emit(){
+    if (Math.random() < 0.55) ps.push({ k:'h', x:ox + rnd(-10,10), y:oy + rnd(0,10), vx:rnd(10,55), vy:rnd(-55,-22), r:rnd(4,7), c:pick(pinks), life:rnd(0.8,1.2), age:0, ph:rnd(0,6) });
+    else ps.push({ k:'s', x:ox + rnd(-12,12), y:oy + rnd(-8,10), vx:rnd(-10,50), vy:rnd(-45,-12), r:rnd(2,4.5), c:pick(golds), life:rnd(0.7,1.1), age:0, rot:rnd(0,3), rv:rnd(-3,3) });
+  }
+  function twinkle(){ ps.push({ k:'t', x:ox + rnd(-3,3), y:oy + rnd(-3,2), vx:0, vy:0, r:rnd(8,12), c:'#ffffff', life:0.55, age:0, rot:rnd(0,1), rv:0 }); }
+  function frame(ts){
+    if (!last) last = ts; var dt = Math.min(0.05, (ts-last)/1000); last = ts; clock += dt;
+    ctx.clearRect(0,0,W,H);
+    if (clock < emitUntil){
+      emitAcc += dt; glintAcc += dt;
+      while (emitAcc > 0.07){ emitAcc -= 0.07; emit(); }
+      while (glintAcc > 0.4){ glintAcc -= 0.4; twinkle(); }
+    }
+    for (var i=ps.length-1;i>=0;i--){
+      var p = ps[i]; p.age += dt;
+      if (p.age >= p.life){ ps.splice(i,1); continue; }
+      var u = p.age/p.life, al = u < 0.15 ? u/0.15 : 1 - (u-0.15)/0.85;
+      p.x += p.vx*dt; p.y += p.vy*dt;
+      if (p.k === 'h') p.x += Math.sin(p.age*5 + p.ph)*0.5; else p.rot += p.rv*dt;
+      ctx.globalAlpha = Math.max(0, al); ctx.fillStyle = p.c;
+      if (p.k === 'h') heart(p.x, p.y, p.r);
+      else if (p.k === 't') star(ctx, p.x, p.y, p.r*(0.5 + al*0.5), p.rot + 0.785);
+      else star(ctx, p.x, p.y, p.r*(0.6 + al*0.4), p.rot);
+    }
+    ctx.globalAlpha = 1;
+    if (ps.length || clock < emitUntil) window.requestAnimationFrame(frame);
+    else { running = false; ctx.clearRect(0,0,W,H); }
+  }
+  function glow(){            /* the rings meet: card glows, sparkles + hearts */
+    card.classList.add('ring-on');
+    clearTimeout(tOff); tOff = setTimeout(function(){ card.classList.remove('ring-on'); }, 2200);
+    if (reduce) return;
+    size(); ps = []; clock = 0; emitUntil = 1.2; emitAcc = 0; glintAcc = 0;
+    burst(); twinkle();
+    if (!running){ running = true; last = 0; window.requestAnimationFrame(frame); }
+  }
+
+  /* ---------- the two drones ---------- */
+  var dcv = document.createElement('canvas'); dcv.id = 'droneCanvas'; page.appendChild(dcv);
+  var dctx = dcv.getContext('2d'), PW = 0, PH = 0, ddpr = 1, geo = null;
+  var showing = false, token = 0, st = 0, dLast = 0, merged = false, doneCb = null, mergeAt = 0;
+  var T = { desc: 1.4, lowS: 1.7, lowE: 2.6, slideE: 3.1, leave: 3.3, end: 4.5 };
+  function clamp(u){ return Math.max(0, Math.min(1, u)); }
+  function eo(u){ u = clamp(u); return 1 - Math.pow(1-u, 3); }
+  function ei(u){ u = clamp(u); return u*u*u; }
+  function eio(u){ u = clamp(u); return u < 0.5 ? 4*u*u*u : 1 - Math.pow(-2*u+2, 3)/2; }
+  function geometry(){
+    var pr = page.getBoundingClientRect(), cr = card.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+    ddpr = Math.min(window.devicePixelRatio || 1, 2);
+    PW = Math.max(1, Math.round(pr.width)); PH = Math.max(1, Math.round(pr.height));
+    dcv.width = PW*ddpr; dcv.height = PH*ddpr; dctx.setTransform(ddpr,0,0,ddpr,0,0);
+    var ix = ir.left - pr.left + ir.width/2, iy = ir.top - pr.top + ir.height/2, top = cr.top - pr.top;
+    var hy = Math.max(34, top - 26);
+    geo = { ix: ix, iy: iy, hy: hy, L1: Math.max(20, iy - (hy + 7)) };
+  }
+  function drawDrone(x, y, tilt, t, k){
+    var c = dctx; c.save(); c.translate(x, y); c.rotate(tilt); c.scale(0.85, 0.85);
+    c.lineCap = 'round';
+    c.strokeStyle = '#3a3b44'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-15, -3); c.lineTo(15, -3); c.stroke();
+    c.lineWidth = 1.6; c.beginPath(); c.moveTo(-6, 4); c.lineTo(-9, 9); c.moveTo(6, 4); c.lineTo(9, 9); c.stroke();
+    for (var i=0;i<2;i++){
+      var px = i ? 15 : -15;
+      c.fillStyle = '#25262c'; c.fillRect(px - 1.6, -8, 3.2, 6);
+      c.fillStyle = 'rgba(190,200,215,0.38)'; c.beginPath(); c.ellipse(px, -9, 11.5, 1.5 + 0.9*Math.abs(Math.sin(t*61 + i + k)), 0, 0, 6.283); c.fill();
+      var bl = 11.5*Math.abs(Math.cos(t*43 + i*1.7 + k));
+      c.strokeStyle = 'rgba(50,52,60,0.85)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - bl, -9); c.lineTo(px + bl, -9); c.stroke();
+    }
+    c.fillStyle = '#2b2c33'; c.beginPath();
+    if (c.roundRect) c.roundRect(-9, -5, 18, 10, 4); else c.rect(-9, -5, 18, 10);
+    c.fill();
+    c.fillStyle = '#d4a437'; c.fillRect(-9, 0.5, 18, 1.5);
+    c.fillStyle = '#4b4d59'; c.beginPath(); c.ellipse(0, -5, 6, 2.2, 0, 0, 6.283); c.fill();
+    c.fillStyle = '#0f1014'; c.beginPath(); c.arc(0, 5, 2.4, 0, 6.283); c.fill();
+    c.strokeStyle = '#7fb0c8'; c.lineWidth = 0.7; c.stroke();
+    var blink = (Math.sin(t*9 + k*2) > 0);
+    c.fillStyle = blink ? '#ff4b4b' : '#6a2a2a'; c.beginPath(); c.arc(-6.5, -1, 1.2, 0, 6.283); c.fill();
+    c.fillStyle = blink ? '#3cff8a' : '#24603c'; c.beginPath(); c.arc(6.5, -1, 1.2, 0, 6.283); c.fill();
+    c.restore();
+  }
+  function drawRing(x, y, female, alpha, t){
+    var c = dctx, R = female ? 8 : 9.5;
+    c.save(); c.globalAlpha = alpha; c.lineCap = 'round';
+    c.lineWidth = female ? 2.4 : 3.8; c.strokeStyle = female ? '#e2b53c' : '#c59220';
+    c.beginPath(); c.arc(x, y, R, 0, 6.283); c.stroke();
+    c.lineWidth = 0.9; c.strokeStyle = 'rgba(255,243,190,0.95)'; c.beginPath(); c.arc(x, y, R, 3.6, 5.1); c.stroke();
+    if (female){
+      var gy = y - R - 2.2;
+      c.fillStyle = '#eaf7ff'; c.strokeStyle = '#8fb8d0'; c.lineWidth = 0.6;
+      c.beginPath(); c.moveTo(x-3.4, gy); c.lineTo(x-1.9, gy-3); c.lineTo(x+1.9, gy-3); c.lineTo(x+3.4, gy); c.lineTo(x, gy+3.6); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x-3.4, gy); c.lineTo(x+3.4, gy); c.moveTo(x-1.9, gy-3); c.lineTo(x, gy+3.6); c.moveTo(x+1.9, gy-3); c.lineTo(x, gy+3.6); c.stroke();
+      c.globalAlpha = alpha*(0.45 + 0.55*Math.abs(Math.sin(t*8))); c.fillStyle = '#ffffff'; star(c, x+1, gy-2, 6.5, t*2);
+    }
+    c.restore();
+  }
+  function drawScene(t){
+    var c = dctx, g = geo; c.clearRect(0, 0, PW, PH);
+    var rings = [];
+    for (var k=0;k<2;k++){
+      var dir = k ? 1 : -1, ph = k ? 1.3 : 0, bx = g.ix + dir*30;
+      var u = t/T.desc, e = eo(u), calm = t >= T.desc ? 1 : e;
+      var dxBase = bx + dir*(1 - e)*46 + Math.sin(t*2.1 + ph)*2.2*calm;
+      var lv = clamp((t - T.leave)/(T.end - T.leave)), le = ei(lv);
+      var dx = dxBase + dir*le*34;
+      var dy = t < T.desc ? -40 + (g.hy + 40)*e : (t < T.leave ? g.hy + Math.sin(t*3 + ph)*1.6 : g.hy - (g.hy + 60)*le);
+      var tilt = t < T.desc ? -dir*(1 - e)*0.22 : (t >= T.leave ? dir*0.14*le : Math.sin(t*2.1 + ph)*0.03);
+      var L = t < T.lowS ? 14 : (t < T.lowE ? 14 + (g.L1 - 14)*eio((t - T.lowS)/(T.lowE - T.lowS)) : g.L1);
+      var sw = Math.sin(t*2.6 + ph)*(t < T.lowE ? 2.4 : 0.8);
+      var ry = dy + 7 + L + Math.sin(t*3.4 + ph)*(t < T.lowE ? 1.2 : 0.3);
+      var rx = dxBase + sw;
+      if (t > T.lowE) rx = rx + ((g.ix + dir*5) - rx)*eio((t - T.lowE)/(T.slideE - T.lowE));
+      var ra = t < T.slideE ? 1 : clamp(1 - (t - T.slideE)/0.3);
+      if (ra > 0){
+        var R = k ? 8 : 9.5, hx = dx, hy2 = dy + 6;
+        c.strokeStyle = 'rgba(70,70,80,0.75)'; c.lineWidth = 0.8; c.globalAlpha = ra;
+        c.beginPath(); c.moveTo(hx, hy2); c.lineTo(rx - R*0.7, ry - R*0.7); c.moveTo(hx, hy2); c.lineTo(rx + R*0.7, ry - R*0.7); c.stroke(); c.globalAlpha = 1;
+        rings.push([rx, ry, k, ra]);
+      }
+      drawDrone(dx, dy, tilt, t, k);
+    }
+    for (var i=0;i<rings.length;i++) drawRing(rings[i][0], rings[i][1], rings[i][2], rings[i][3], t);
+    if (t >= T.slideE && t < T.slideE + 0.55){
+      var fu = (t - T.slideE)/0.55, gr = 8 + 30*eo(fu), fa = 0.85*(1 - fu);
+      var gd = c.createRadialGradient(g.ix, g.iy, 0, g.ix, g.iy, gr);
+      gd.addColorStop(0, 'rgba(255,250,225,' + fa + ')'); gd.addColorStop(0.5, 'rgba(255,214,120,' + (fa*0.55) + ')'); gd.addColorStop(1, 'rgba(255,200,100,0)');
+      c.fillStyle = gd; c.beginPath(); c.arc(g.ix, g.iy, gr, 0, 6.283); c.fill();
+    }
+  }
+  function finish(ok){
+    showing = false; dctx.clearRect(0, 0, PW, PH); dcv.style.display = 'none';
+    var cb = doneCb; doneCb = null; if (ok && cb) cb();
+  }
+  function cancel(){ token++; if (showing){ showing = false; dctx.clearRect(0, 0, PW, PH); dcv.style.display = 'none'; doneCb = null; } }
+  function show(done){
+    if (showing) return;
+    if (reduce){ glow(); if (done) setTimeout(done, 700); return; }
+    geometry(); showing = true; merged = false; st = 0; dLast = 0; doneCb = done || null;
+    var my = ++token; dcv.style.display = 'block';
+    window.requestAnimationFrame(function f(ts){
+      if (my !== token) return;
+      if (!dLast) dLast = ts; var dt = Math.min(0.05, (ts - dLast)/1000); dLast = ts; st += dt;
+      drawScene(st);
+      if (!merged && st >= T.slideE){ merged = true; glow(); }
+      if (st < T.end + 0.2) window.requestAnimationFrame(f); else finish(true);
+    });
+  }
+  window.__d1RingShow = show;
+  card.addEventListener('click', function(){ show(null); });
+  if ('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){ if (es[0].intersectionRatio < 0.25) cancel(); }, { root: view, threshold: [0, 0.25] }).observe(page);
+  }
 })();
 </script>
 </body>
