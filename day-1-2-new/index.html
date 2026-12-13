@@ -828,6 +828,13 @@
 </div><!-- phone -->
 
 <script>
+/* Only one function effect plays at a time: whichever effect starts first stops all the others. */
+window.__fx = (function(){ var stops = {}; return {
+  reg: function(n, f){ stops[n] = f; },
+  claim: function(n){ for (var k in stops){ if (k !== n){ try { stops[k](); } catch (e) {} } } }
+}; })();
+</script>
+<script>
   // Scroll snap helper
   function goTo(id) {
     document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
@@ -1173,6 +1180,7 @@
 
   /* ---------- Haldi: yellow splash ---------- */
   function splash(){
+    if (window.__fx) window.__fx.claim('haldi');
     size();
     var pr = page.getBoundingClientRect(), cr = haldi.getBoundingClientRect();
     var ox = cr.left - pr.left + cr.width/2, oy = cr.top - pr.top + cr.height/2;
@@ -1246,6 +1254,7 @@
       sangeet.insertBefore(g, sangeet.firstChild.nextSibling); }
   }
   function disco(){
+    if (window.__fx) window.__fx.claim('disco');
     setupDisco(); clearTimeout(tDiscoOff);
     sangeet.classList.add('disco-on');
     stageStart();
@@ -1410,6 +1419,8 @@
     clearTimeout(tDiscoOff); sangeet.classList.remove('disco-on'); stageStop();   // lights fade, ball lifts away
     clearTimeout(tChain); tChain = setTimeout(then, 1700);
   }
+  if (window.__fx) window.__fx.reg('haldi', function(){ if (haldiBusy){ pendingDisco = false; fadeHaldi(); } });
+  if (window.__fx) window.__fx.reg('disco', function(){ if (sangeet.classList.contains('disco-on')){ clearTimeout(tDiscoOff); sangeet.classList.remove('disco-on'); stageStop(); } });
   haldi.addEventListener('click', function(){
     if (haldiBusy) return;
     if (sangeet.classList.contains('disco-on')) fadeDisco(splash); else splash();
@@ -1538,6 +1549,7 @@
     else { ambient.classList.remove('hm-off'); tAmb = setTimeout(function(){ ambient.classList.remove('hm-fade'); }, 1200); }
   }
   function shower(){
+    if (window.__fx) window.__fx.claim('petals');
     size(); build(); petals = []; clock = 0; last = 0;
     var n = Math.round(Math.min(120, Math.max(72, W/3.3)));
     for (var i=0;i<n;i++){
@@ -1574,6 +1586,7 @@
   }
   function stopAll(){ clearTimeout(tStart); clearTimeout(tGlow); petals = []; running = running; card.classList.remove('petal-on'); if (ctx) ctx.clearRect(0,0,W,H); if (ambient){ clearTimeout(tAmb); ambient.classList.remove('hm-off'); tAmb = setTimeout(function(){ ambient.classList.remove('hm-fade'); }, 1200); } }
 
+  if (window.__fx) window.__fx.reg('petals', function(){ stopAll(); });
   card.addEventListener('click', function(){ if (!running) shower(); });
   function onOpen(){ if (played) return; played = true; clearTimeout(tStart); tStart = setTimeout(function(){ if (window.__d2RoyalShow) window.__d2RoyalShow(shower); else shower(); }, 800); }
   function onLeave(){ stopAll(); if (window.__d2RoyalStop && window.__d2RoyalStop()) played = false; }
@@ -1771,6 +1784,7 @@
   function cancel(){ token++; if (showing){ showing = false; dctx.clearRect(0, 0, PW, PH); dcv.style.display = 'none'; doneCb = null; } }
   function show(done){
     if (showing) return;
+    if (window.__fx) window.__fx.claim('ring');
     if (reduce){ glow(); if (done) setTimeout(done, 700); return; }
     geometry(); showing = true; merged = false; st = 0; dLast = 0; doneCb = done || null;
     var my = ++token; dcv.style.display = 'block';
@@ -1783,6 +1797,7 @@
     });
   }
   window.__d1RingShow = show;
+  if (window.__fx) window.__fx.reg('ring', function(){ cancel(); ps = []; if (ctx) ctx.clearRect(0,0,W,H); clearTimeout(tOff); card.classList.remove('ring-on'); });
   card.addEventListener('click', function(){ show(null); });
   if ('IntersectionObserver' in window){
     new IntersectionObserver(function(es){ if (es[0].intersectionRatio < 0.25) cancel(); }, { root: view, threshold: [0, 0.25] }).observe(page);
@@ -1801,7 +1816,7 @@
   var cv = document.createElement('canvas'); cv.id = 'royalCanvas'; card.appendChild(cv);
   var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = 1, s = 1, gy = 0, Wu = 0;
   var active = false, running = false, last = 0, clock = 0, ps = [], emitAcc = 0, go = null, goCalled = false, burstDone = false, collapsed = false, tGlow = null, tH = null, h0 = 0, hT = 0, bs = false, padV = 0;
-  var T = { start:0.7, travel:7.5, burst:8.25, collapse:8.95, go:9.15, end:9.85 };
+  var T = { start:0.7, travel:7.5, burst:8.25, collapse:8.95, go:9.83, end:9.85 };
   var GOLD1 = '#f8e08e', GOLD2 = '#cf9f38', GOLD3 = '#8c6016', CRIM = '#b3202c', DARK = '#2a0710';
   var OFF = { flag1:0, spear1:34, drum:68, king:190, chamar:292, spear2:326, flag2:360 }, LP = 360;
   function rnd(a,b){ return a + Math.random()*(b-a); }
@@ -2067,6 +2082,7 @@
   function finish(){ active = false; running = false; ps = []; ctx.clearRect(0,0,W,H); cv.style.opacity = 0; card.classList.remove('royal-on'); setH(h0); relH(); }
   function play(done){
     if (active) return;
+    if (window.__fx) window.__fx.claim('royal');
     if (reduce){ if (done) done(); return; }
     clearTimeout(tH); card.style.height = ''; size(); active = true; go = done || null; goCalled = false; burstDone = false; collapsed = false; clock = 0; last = 0; ps = []; emitAcc = 0;
     clearTimeout(tGlow); card.classList.remove('royal-glow'); setH(h0); void card.offsetHeight; card.classList.add('royal-on'); setH(hT); cv.style.opacity = 1;
@@ -2078,6 +2094,7 @@
     if (was){ card.style.height = ''; }
     return was;
   }
+  if (window.__fx) window.__fx.reg('royal', function(){ stop(); });
   card.addEventListener('click', function(){ if (!active) play(null); });
   window.__d2RoyalShow = play; window.__d2RoyalStop = stop;
   window.addEventListener('resize', function(){ if (!active){ card.style.height = ''; } });
